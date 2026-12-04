@@ -1,7 +1,6 @@
-
 import streamlit as st
 import requests
-from datetime import date
+from datetime import date, datetime
 
 # --------------------------------
 # AYARLAR
@@ -22,20 +21,15 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
 
 html, body, [class*="css"] {
     font-family: 'DM Sans', sans-serif;
 }
 
-/* ANA ARKA PLAN */
-
 .stApp {
     background-color: #E9EDE5;
 }
-
-/* YAN MENÜ */
 
 [data-testid="stSidebar"] {
     background-color: #1F3A32;
@@ -49,8 +43,6 @@ html, body, [class*="css"] {
     color: #FFFFFF !important;
 }
 
-/* ANA BAŞLIKLAR */
-
 .main-title {
     font-size: 36px;
     font-weight: 800;
@@ -63,8 +55,6 @@ html, body, [class*="css"] {
     font-size: 15px;
     margin-bottom: 28px;
 }
-
-/* İSTATİSTİK KARTLARI */
 
 .metric-card {
     background: #D6E1D3;
@@ -89,8 +79,6 @@ html, body, [class*="css"] {
     margin-top: 8px;
 }
 
-/* BÖLÜM BAŞLIKLARI */
-
 .section-title {
     color: #203A31;
     font-size: 24px;
@@ -98,8 +86,6 @@ html, body, [class*="css"] {
     margin-top: 25px;
     margin-bottom: 15px;
 }
-
-/* ÜRÜN KARTLARI */
 
 [data-testid="stVerticalBlockBorderWrapper"] {
     background-color: #F0F1E9;
@@ -120,8 +106,6 @@ html, body, [class*="css"] {
     font-size: 13px;
 }
 
-/* BUTONLAR */
-
 div.stButton > button {
     background-color: #496B56;
     color: white;
@@ -137,16 +121,12 @@ div.stButton > button:hover {
     border: none;
 }
 
-/* FORM ALANI */
-
 div[data-testid="stForm"] {
     background-color: #DDE5D8;
     padding: 22px;
     border-radius: 17px;
     border: 1px solid #C2D1BF;
 }
-
-/* GİRİŞ ALANLARI */
 
 .stTextInput input,
 .stNumberInput input {
@@ -159,8 +139,6 @@ div[data-testid="stForm"] {
     background-color: #F5F6F0;
     border-radius: 9px;
 }
-
-/* FORM KAYDET BUTONU */
 
 .stFormSubmitButton button {
     background-color: #315B45;
@@ -175,20 +153,52 @@ div[data-testid="stForm"] {
     color: white;
 }
 
-/* BİLGİ MESAJLARI */
-
 div[data-testid="stAlert"] {
     border-radius: 12px;
 }
 
-/* AYIRICILAR */
-
 hr {
     border-color: #C8D3C6;
 }
-
 </style>
 """, unsafe_allow_html=True)
+
+
+# --------------------------------
+# TARİH FONKSİYONU
+# --------------------------------
+
+def tarih_donustur(tarih_metni):
+    """Girilen tarihi YYYY-MM-DD biçimine dönüştürür."""
+
+    tarih_metni = tarih_metni.strip()
+
+    formatlar = [
+        "%d.%m.%Y",
+        "%d/%m/%Y",
+        "%d-%m-%Y",
+        "%Y-%m-%d",
+        "%Y/%m/%d",
+        "%Y.%m.%d"
+    ]
+
+    for format in formatlar:
+        try:
+            return datetime.strptime(
+                tarih_metni, format
+            ).date()
+        except ValueError:
+            continue
+
+    return None
+
+
+# --------------------------------
+# BİLDİRİMLER
+# --------------------------------
+
+if "bildirim" in st.session_state:
+    st.success(st.session_state.pop("bildirim"))
 
 
 # --------------------------------
@@ -226,8 +236,7 @@ def urunleri_getir():
 
 with st.sidebar:
 
-    st.markdown("# 🥑 Akıllı Mutfak")
-
+    st.markdown("#  Akıllı Mutfak")
     st.caption("Buzdolabı ve stok yönetimi")
 
     st.divider()
@@ -240,10 +249,7 @@ with st.sidebar:
     st.divider()
 
     st.markdown("### 🌱 Akıllı Yaşam")
-
-    st.caption(
-        "Daha az israf, daha fazla tasarruf."
-    )
+    st.caption("Daha az israf, daha fazla tasarruf.")
 
     st.divider()
 
@@ -296,8 +302,6 @@ if sayfa == "Ana Sayfa":
         unsafe_allow_html=True
     )
 
-    # İSTATİSTİK KARTLARI
-
     c1, c2, c3, c4 = st.columns(4)
 
     kartlar = [
@@ -308,9 +312,7 @@ if sayfa == "Ana Sayfa":
     ]
 
     for kolon, baslik, deger in kartlar:
-
         with kolon:
-
             st.markdown(f"""
             <div class="metric-card">
                 <div class="metric-label">{baslik}</div>
@@ -318,16 +320,12 @@ if sayfa == "Ana Sayfa":
             </div>
             """, unsafe_allow_html=True)
 
-    # AKTİF STOK DEĞERİ
-
     st.markdown(f"""
     <div class="metric-card">
         <div class="metric-label">💰 Aktif Stok Değeri</div>
         <div class="metric-value">{stok_degeri:,.2f} TL</div>
     </div>
     """, unsafe_allow_html=True)
-
-    # ÜRÜN LİSTESİ BAŞLIĞI
 
     st.markdown(
         '<div class="section-title">🧊 Buzdolabındaki Ürünler</div>',
@@ -362,52 +360,35 @@ if sayfa == "Ana Sayfa":
             if filtre == "İsraf Edildi" and not urun["is_wasted"]:
                 continue
 
-            # ÜRÜN DURUMU
-
             if urun["is_consumed"]:
                 durum = "🥗 Tüketildi"
-
             elif urun["is_wasted"]:
                 durum = "⚠️ İsraf Edildi"
-
             else:
                 durum = "🟢 Stokta"
 
-            # SON KULLANMA TARİHİ KONTROLÜ
-
             try:
-
-                skt = date.fromisoformat(
-                    urun["expiration_date"]
-                )
-
+                skt = date.fromisoformat(urun["expiration_date"])
                 kalan_gun = (skt - date.today()).days
 
                 if not urun["is_consumed"] and not urun["is_wasted"]:
-
                     if kalan_gun < 0:
                         uyari = "🔴 Son kullanma tarihi geçmiş"
-
                     elif kalan_gun <= 3:
                         uyari = "🟠 Son kullanma tarihi yaklaşıyor"
-
                     else:
                         uyari = "🟢 Son kullanma tarihi uygun"
-
                 else:
                     uyari = ""
 
             except (ValueError, TypeError):
                 uyari = ""
 
-            # ÜRÜN KARTI
-
             with st.container(border=True):
 
                 sol, orta, sag = st.columns([3, 2, 2])
 
                 with sol:
-
                     st.markdown(
                         f'<div class="product-name">{urun["name"]}</div>',
                         unsafe_allow_html=True
@@ -420,18 +401,13 @@ if sayfa == "Ana Sayfa":
                     )
 
                 with orta:
-
                     st.write(f"💰 {urun['price_tl']} TL")
-
-                    st.write(
-                        f"📅 SKT: {urun['expiration_date']}"
-                    )
+                    st.write(f"📅 SKT: {urun['expiration_date']}")
 
                     if uyari:
                         st.caption(uyari)
 
                 with sag:
-
                     st.write(durum)
 
                     if not urun["is_consumed"] and not urun["is_wasted"]:
@@ -441,13 +417,15 @@ if sayfa == "Ana Sayfa":
                             key=f"tuket_{urun['id']}",
                             use_container_width=True
                         ):
-
                             sonuc = api_istek_yap(
                                 "PATCH",
                                 f"/items/{urun['id']}/consume"
                             )
 
                             if sonuc:
+                                st.session_state["bildirim"] = (
+                                    f'{urun["name"]} tüketildi olarak işaretlendi.'
+                                )
                                 st.rerun()
 
                         if st.button(
@@ -455,13 +433,15 @@ if sayfa == "Ana Sayfa":
                             key=f"israf_{urun['id']}",
                             use_container_width=True
                         ):
-
                             sonuc = api_istek_yap(
                                 "PATCH",
                                 f"/items/{urun['id']}/waste"
                             )
 
                             if sonuc:
+                                st.session_state["bildirim"] = (
+                                    f'{urun["name"]} israf edildi olarak işaretlendi.'
+                                )
                                 st.rerun()
 
                     if st.button(
@@ -469,17 +449,18 @@ if sayfa == "Ana Sayfa":
                         key=f"sil_{urun['id']}",
                         use_container_width=True
                     ):
-
                         sonuc = api_istek_yap(
                             "DELETE",
                             f"/items/{urun['id']}"
                         )
 
                         if sonuc:
+                            st.session_state["bildirim"] = (
+                                f'{urun["name"]} başarıyla silindi.'
+                            )
                             st.rerun()
 
     else:
-
         st.info(
             "Henüz kayıtlı ürün bulunmuyor. Ürün ekleyerek başlayabilirsin."
         )
@@ -529,26 +510,37 @@ elif sayfa == "Ürün Ekle":
 
             miktar = st.number_input(
                 "Miktar",
-                min_value=0.1,
-                value=1.0
+                min_value=0.01,
+                value=1.0,
+                step=0.1,
+                format="%.2f"
             )
 
             fiyat = st.number_input(
                 "Birim Fiyatı (TL)",
                 min_value=0.0,
-                value=0.0
+                value=0.0,
+                step=0.1,
+                format="%.2f"
             )
 
         with col2:
 
-            birim = st.selectbox(
+            birim = st.text_input(
                 "Birim",
-                ["adet", "kg", "gram", "litre", "paket"]
+                value="adet",
+                placeholder="Örn: kg, litre, demet, bağ..."
             )
 
-            skt = st.date_input(
+            skt_metni = st.text_input(
                 "Son Kullanma Tarihi",
-                min_value=date.today()
+                value=date.today().strftime("%d.%m.%Y"),
+                placeholder="Örn: 26.11.2027"
+            )
+
+            st.caption(
+                "Tarih biçimleri: 26.11.2027, 26/11/2027, "
+                "26-11-2027 veya 2027-11-26"
             )
 
         kaydet = st.form_submit_button(
@@ -559,28 +551,35 @@ elif sayfa == "Ürün Ekle":
         if kaydet:
 
             if not ad.strip():
-
                 st.warning("Lütfen ürün adını gir.")
 
+            elif not birim.strip():
+                st.warning("Lütfen ürün birimini gir.")
+
             else:
+                skt = tarih_donustur(skt_metni)
 
-                sonuc = api_istek_yap(
-                    "POST",
-                    "/items/",
-                    params={
-                        "name": ad,
-                        "category": kategori,
-                        "quantity": miktar,
-                        "unit": birim,
-                        "price_tl": fiyat,
-                        "expiration_date": str(skt)
-                    }
-                )
-
-                if sonuc:
-
-                    st.success(
-                        "Ürün başarıyla kaydedildi!"
+                if skt is None:
+                    st.error(
+                        "Geçersiz tarih girdin. Örnek: 26.11.2027"
                     )
 
-                    st.rerun()
+                else:
+                    sonuc = api_istek_yap(
+                        "POST",
+                        "/items/",
+                        params={
+                            "name": ad.strip(),
+                            "category": kategori,
+                            "quantity": miktar,
+                            "unit": birim.strip(),
+                            "price_tl": fiyat,
+                            "expiration_date": skt.isoformat()
+                        }
+                    )
+
+                    if sonuc:
+                        st.session_state["bildirim"] = (
+                            f"{ad.strip()} başarıyla kaydedildi!"
+                        )
+                        st.rerun()
