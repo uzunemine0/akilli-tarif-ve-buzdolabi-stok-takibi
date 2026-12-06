@@ -1,10 +1,7 @@
+
 import streamlit as st
 import requests
 from datetime import date, datetime
-
-# --------------------------------
-# AYARLAR
-# --------------------------------
 
 API_URL = "http://127.0.0.1:8000"
 
@@ -15,9 +12,7 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# --------------------------------
 # TASARIM
-# --------------------------------
 
 st.markdown("""
 <style>
@@ -27,21 +22,11 @@ html, body, [class*="css"] {
     font-family: 'DM Sans', sans-serif;
 }
 
-.stApp {
-    background-color: #E9EDE5;
-}
+.stApp { background-color: #E9EDE5; }
 
-[data-testid="stSidebar"] {
-    background-color: #1F3A32;
-}
+[data-testid="stSidebar"] { background-color: #1F3A32; }
 
-[data-testid="stSidebar"] * {
-    color: #FFFFFF !important;
-}
-
-[data-testid="stSidebar"] [data-testid="stRadio"] label {
-    color: #FFFFFF !important;
-}
+[data-testid="stSidebar"] * { color: #FFFFFF !important; }
 
 .main-title {
     font-size: 36px;
@@ -62,7 +47,6 @@ html, body, [class*="css"] {
     border-radius: 17px;
     border: 1px solid #C2D1BF;
     min-height: 125px;
-    box-shadow: 0 3px 10px rgba(31, 58, 50, 0.04);
     margin-bottom: 15px;
 }
 
@@ -92,7 +76,6 @@ html, body, [class*="css"] {
     border: 1px solid #CFD9CB;
     border-radius: 16px;
     padding: 5px;
-    box-shadow: 0 3px 10px rgba(31, 58, 50, 0.04);
 }
 
 .product-name {
@@ -101,24 +84,17 @@ html, body, [class*="css"] {
     font-weight: 800;
 }
 
-.product-detail {
-    color: #68796E;
-    font-size: 13px;
-}
-
 div.stButton > button {
     background-color: #496B56;
     color: white;
     border: none;
     border-radius: 10px;
     font-weight: 700;
-    transition: 0.2s;
 }
 
 div.stButton > button:hover {
     background-color: #203A31;
     color: white;
-    border: none;
 }
 
 div[data-testid="stForm"] {
@@ -129,136 +105,156 @@ div[data-testid="stForm"] {
 }
 
 .stTextInput input,
-.stNumberInput input {
-    background-color: #F5F6F0;
-    border-radius: 9px;
-    border-color: #C5D2C2;
-}
-
-.stSelectbox div[data-baseweb="select"] > div {
+.stNumberInput input,
+.stTextArea textarea {
     background-color: #F5F6F0;
     border-radius: 9px;
 }
 
-.stFormSubmitButton button {
-    background-color: #315B45;
-    color: white;
-    border-radius: 11px;
-    font-weight: 700;
-    min-height: 45px;
-}
+div[data-testid="stAlert"] { border-radius: 12px; }
 
-.stFormSubmitButton button:hover {
-    background-color: #203A31;
-    color: white;
-}
-
-div[data-testid="stAlert"] {
-    border-radius: 12px;
-}
-
-hr {
-    border-color: #C8D3C6;
-}
+hr { border-color: #C8D3C6; }
 </style>
 """, unsafe_allow_html=True)
 
 
-# --------------------------------
-# TARİH FONKSİYONU
-# --------------------------------
+# YARDIMCI FONKSİYONLAR
 
 def tarih_donustur(tarih_metni):
-    """Girilen tarihi YYYY-MM-DD biçimine dönüştürür."""
-
-    tarih_metni = tarih_metni.strip()
-
-    formatlar = [
-        "%d.%m.%Y",
-        "%d/%m/%Y",
-        "%d-%m-%Y",
-        "%Y-%m-%d",
-        "%Y/%m/%d",
-        "%Y.%m.%d"
-    ]
-
-    for format in formatlar:
+    for fmt in [
+        "%d.%m.%Y", "%d/%m/%Y", "%d-%m-%Y",
+        "%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d"
+    ]:
         try:
-            return datetime.strptime(
-                tarih_metni, format
-            ).date()
+            return datetime.strptime(tarih_metni.strip(), fmt).date()
         except ValueError:
-            continue
-
+            pass
     return None
 
 
-# --------------------------------
-# BİLDİRİMLER
-# --------------------------------
+def guvenli_sayi(deger, varsayilan):
+    try:
+        return float(deger)
+    except (TypeError, ValueError):
+        return float(varsayilan)
+
+
+def fis_formunu_temizle():
+    """Yeni fiş analizinde önceki widget değerlerini temizler."""
+    anahtarlar = [
+        key for key in st.session_state.keys()
+        if key.startswith((
+            "fis_ad_",
+            "fis_kat_",
+            "fis_raf_",
+            "fis_miktar_",
+            "fis_birim_",
+            "fis_fiyat_",
+            "fis_onay_"
+        ))
+    ]
+
+    for key in anahtarlar:
+        del st.session_state[key]
+
+
+# BİLDİRİM
 
 if "bildirim" in st.session_state:
     st.success(st.session_state.pop("bildirim"))
 
 
-# --------------------------------
-# API FONKSİYONLARI
-# --------------------------------
+# API
 
 def api_istek_yap(method, endpoint, **kwargs):
     try:
         cevap = requests.request(
             method,
             f"{API_URL}{endpoint}",
-            timeout=15,
+            timeout=120,
             **kwargs
         )
-        cevap.raise_for_status()
+
+        if not cevap.ok:
+            st.error(f"HTTP Hatası: {cevap.status_code}")
+
+            try:
+                detay = cevap.json()
+            except ValueError:
+                detay = cevap.text
+
+            st.error(f"Sunucu yanıtı: {detay}")
+            return None
+
         return cevap
 
     except requests.RequestException as hata:
-        st.error(f"İşlem başarısız: {hata}")
+        st.error(f"Bağlantı hatası: {hata}")
         return None
 
 
 def urunleri_getir():
     cevap = api_istek_yap("GET", "/items/")
-
-    if cevap:
-        return cevap.json()
-
-    return []
+    return cevap.json() if cevap else []
 
 
-# --------------------------------
+def tarifleri_goster(tarifler):
+    if not tarifler:
+        st.warning("Henüz tarif oluşturulamadı.")
+        return
+
+    st.markdown("## 🍽️ Önerilen Tarifler")
+
+    for i, tarif in enumerate(tarifler, start=1):
+        with st.container(border=True):
+            st.markdown(f"### {i}. {tarif.get('title', 'Tarif')}")
+
+            c1, c2 = st.columns(2)
+
+            with c1:
+                st.write(
+                    f"⏱️ {tarif.get('prep_time_minutes', '-')} dakika"
+                )
+
+            with c2:
+                st.write(
+                    f"🥗 {tarif.get('dietary_note', '-')}"
+                )
+
+            st.markdown("**Kullanılan Malzemeler**")
+
+            for malzeme in tarif.get("used_ingredients", []):
+                st.write(f"• {malzeme}")
+
+            st.markdown("**Hazırlanışı**")
+
+            for i, adim in enumerate(tarif.get("steps", []), 1):
+                st.write(f"{i}. {adim}")
+
+
 # YAN MENÜ
-# --------------------------------
 
 with st.sidebar:
-
-    st.markdown("#  Akıllı Mutfak")
+    st.markdown("# 🥑 Akıllı Mutfak")
     st.caption("Buzdolabı ve stok yönetimi")
-
     st.divider()
 
     sayfa = st.radio(
         "MENÜ",
-        ["Ana Sayfa", "Ürün Ekle"]
+        [
+            "Ana Sayfa",
+            "Ürün Ekle",
+            "Yapay Zekâ ile Tarif",
+            "Market Fişi Oku"
+        ]
     )
 
     st.divider()
-
     st.markdown("### 🌱 Akıllı Yaşam")
     st.caption("Daha az israf, daha fazla tasarruf.")
 
-    st.divider()
 
-    st.caption("Akıllı Tarif ve Buzdolabı Takibi")
-
-
-# --------------------------------
 # VERİLER
-# --------------------------------
 
 urunler = urunleri_getir()
 
@@ -284,9 +280,7 @@ stok_degeri = sum(
 )
 
 
-# --------------------------------
 # ANA SAYFA
-# --------------------------------
 
 if sayfa == "Ana Sayfa":
 
@@ -296,23 +290,22 @@ if sayfa == "Ana Sayfa":
     )
 
     st.markdown(
-        '<div class="subtitle">'
-        'Mutfağındaki ürünleri takip et, israfı azalt ve tasarruf et.'
-        '</div>',
+        '<div class="subtitle">Mutfağındaki ürünleri takip et, '
+        'israfı azalt ve tasarruf et.</div>',
         unsafe_allow_html=True
     )
 
-    c1, c2, c3, c4 = st.columns(4)
-
     kartlar = [
-        (c1, "📦 Toplam Ürün", toplam),
-        (c2, "🧊 Aktif Stok", stokta),
-        (c3, "🥗 Tüketilen", tuketilen),
-        (c4, "⚠️ İsraf Edilen", israf)
+        ("📦 Toplam Ürün", toplam),
+        ("🧊 Aktif Stok", stokta),
+        ("🥗 Tüketilen", tuketilen),
+        ("⚠️ İsraf Edilen", israf)
     ]
 
-    for kolon, baslik, deger in kartlar:
-        with kolon:
+    cols = st.columns(4)
+
+    for col, (baslik, deger) in zip(cols, kartlar):
+        with col:
             st.markdown(f"""
             <div class="metric-card">
                 <div class="metric-label">{baslik}</div>
@@ -327,17 +320,11 @@ if sayfa == "Ana Sayfa":
     </div>
     """, unsafe_allow_html=True)
 
-    st.markdown(
-        '<div class="section-title">🧊 Buzdolabındaki Ürünler</div>',
-        unsafe_allow_html=True
-    )
+    st.markdown("## 🧊 Buzdolabındaki Ürünler")
 
     if urunler:
 
-        arama = st.text_input(
-            "🔍 Ürün ara",
-            placeholder="Örneğin süt, peynir, tavuk..."
-        )
+        arama = st.text_input("🔍 Ürün ara")
 
         filtre = st.selectbox(
             "Ürün durumuna göre filtrele",
@@ -367,23 +354,6 @@ if sayfa == "Ana Sayfa":
             else:
                 durum = "🟢 Stokta"
 
-            try:
-                skt = date.fromisoformat(urun["expiration_date"])
-                kalan_gun = (skt - date.today()).days
-
-                if not urun["is_consumed"] and not urun["is_wasted"]:
-                    if kalan_gun < 0:
-                        uyari = "🔴 Son kullanma tarihi geçmiş"
-                    elif kalan_gun <= 3:
-                        uyari = "🟠 Son kullanma tarihi yaklaşıyor"
-                    else:
-                        uyari = "🟢 Son kullanma tarihi uygun"
-                else:
-                    uyari = ""
-
-            except (ValueError, TypeError):
-                uyari = ""
-
             with st.container(border=True):
 
                 sol, orta, sag = st.columns([3, 2, 2])
@@ -397,15 +367,12 @@ if sayfa == "Ana Sayfa":
                     st.caption(urun["category"])
 
                     st.write(
-                        f"Miktar: {urun['quantity']} {urun['unit']}"
+                        f'Miktar: {urun["quantity"]} {urun["unit"]}'
                     )
 
                 with orta:
-                    st.write(f"💰 {urun['price_tl']} TL")
-                    st.write(f"📅 SKT: {urun['expiration_date']}")
-
-                    if uyari:
-                        st.caption(uyari)
+                    st.write(f'💰 {urun["price_tl"]} TL')
+                    st.write(f'📅 SKT: {urun["expiration_date"]}')
 
                 with sag:
                     st.write(durum)
@@ -414,61 +381,48 @@ if sayfa == "Ana Sayfa":
 
                         if st.button(
                             "Tüketildi",
-                            key=f"tuket_{urun['id']}",
-                            use_container_width=True
+                            key=f'tuket_{urun["id"]}'
                         ):
                             sonuc = api_istek_yap(
                                 "PATCH",
-                                f"/items/{urun['id']}/consume"
+                                f'/items/{urun["id"]}/consume'
                             )
 
                             if sonuc:
-                                st.session_state["bildirim"] = (
-                                    f'{urun["name"]} tüketildi olarak işaretlendi.'
-                                )
+                                st.session_state["bildirim"] = "Ürün tüketildi."
                                 st.rerun()
 
                         if st.button(
                             "İsraf Edildi",
-                            key=f"israf_{urun['id']}",
-                            use_container_width=True
+                            key=f'israf_{urun["id"]}'
                         ):
                             sonuc = api_istek_yap(
                                 "PATCH",
-                                f"/items/{urun['id']}/waste"
+                                f'/items/{urun["id"]}/waste'
                             )
 
                             if sonuc:
-                                st.session_state["bildirim"] = (
-                                    f'{urun["name"]} israf edildi olarak işaretlendi.'
-                                )
+                                st.session_state["bildirim"] = "Ürün israf edildi."
                                 st.rerun()
 
                     if st.button(
                         "🗑️ Sil",
-                        key=f"sil_{urun['id']}",
-                        use_container_width=True
+                        key=f'sil_{urun["id"]}'
                     ):
                         sonuc = api_istek_yap(
                             "DELETE",
-                            f"/items/{urun['id']}"
+                            f'/items/{urun["id"]}'
                         )
 
                         if sonuc:
-                            st.session_state["bildirim"] = (
-                                f'{urun["name"]} başarıyla silindi.'
-                            )
+                            st.session_state["bildirim"] = "Ürün silindi."
                             st.rerun()
 
     else:
-        st.info(
-            "Henüz kayıtlı ürün bulunmuyor. Ürün ekleyerek başlayabilirsin."
-        )
+        st.info("Henüz kayıtlı ürün bulunmuyor.")
 
 
-# --------------------------------
-# ÜRÜN EKLEME SAYFASI
-# --------------------------------
+# ÜRÜN EKLE
 
 elif sayfa == "Ürün Ekle":
 
@@ -477,70 +431,39 @@ elif sayfa == "Ürün Ekle":
         unsafe_allow_html=True
     )
 
-    st.markdown(
-        '<div class="subtitle">'
-        'Buzdolabına yeni bir ürün kaydet.'
-        '</div>',
-        unsafe_allow_html=True
-    )
-
     with st.form("urun_formu"):
 
-        ad = st.text_input(
-            "Ürün Adı",
-            placeholder="Örn: Süt"
-        )
+        ad = st.text_input("Ürün Adı")
 
         kategori = st.selectbox(
             "Kategori",
             [
-                "Süt Ürünleri",
-                "Et Ürünleri",
-                "Sebze",
-                "Meyve",
-                "İçecek",
-                "Bakliyat",
-                "Diğer"
+                "Süt Ürünleri", "Et Ürünleri", "Sebze",
+                "Meyve", "İçecek", "Bakliyat", "Diğer"
             ]
         )
 
-        col1, col2 = st.columns(2)
+        c1, c2 = st.columns(2)
 
-        with col1:
-
+        with c1:
             miktar = st.number_input(
                 "Miktar",
                 min_value=0.01,
-                value=1.0,
-                step=0.1,
-                format="%.2f"
+                value=1.0
             )
 
             fiyat = st.number_input(
                 "Birim Fiyatı (TL)",
                 min_value=0.0,
-                value=0.0,
-                step=0.1,
-                format="%.2f"
+                value=0.0
             )
 
-        with col2:
-
-            birim = st.text_input(
-                "Birim",
-                value="adet",
-                placeholder="Örn: kg, litre, demet, bağ..."
-            )
+        with c2:
+            birim = st.text_input("Birim", value="adet")
 
             skt_metni = st.text_input(
                 "Son Kullanma Tarihi",
-                value=date.today().strftime("%d.%m.%Y"),
-                placeholder="Örn: 26.11.2027"
-            )
-
-            st.caption(
-                "Tarih biçimleri: 26.11.2027, 26/11/2027, "
-                "26-11-2027 veya 2027-11-26"
+                value=date.today().strftime("%d.%m.%Y")
             )
 
         kaydet = st.form_submit_button(
@@ -549,37 +472,315 @@ elif sayfa == "Ürün Ekle":
         )
 
         if kaydet:
+            skt = tarih_donustur(skt_metni)
 
-            if not ad.strip():
-                st.warning("Lütfen ürün adını gir.")
+            if not ad.strip() or not birim.strip():
+                st.warning("Ürün adı ve birim zorunludur.")
 
-            elif not birim.strip():
-                st.warning("Lütfen ürün birimini gir.")
+            elif skt is None:
+                st.error("Geçersiz tarih.")
 
             else:
-                skt = tarih_donustur(skt_metni)
+                sonuc = api_istek_yap(
+                    "POST",
+                    "/items/",
+                    params={
+                        "name": ad.strip(),
+                        "category": kategori,
+                        "quantity": miktar,
+                        "unit": birim.strip(),
+                        "price_tl": fiyat,
+                        "expiration_date": skt.isoformat()
+                    }
+                )
 
-                if skt is None:
-                    st.error(
-                        "Geçersiz tarih girdin. Örnek: 26.11.2027"
+                if sonuc:
+                    st.session_state["bildirim"] = "Ürün kaydedildi."
+                    st.rerun()
+
+
+# YAPAY ZEKÂ İLE TARİF
+
+elif sayfa == "Yapay Zekâ ile Tarif":
+
+    st.markdown(
+        '<div class="main-title">🍳 Yapay Zekâ ile Tarif</div>',
+        unsafe_allow_html=True
+    )
+
+    aktif_urunler = [
+        u for u in urunler
+        if not u["is_consumed"] and not u["is_wasted"]
+    ]
+
+    secilenler = st.multiselect(
+        "Buzdolabındaki ürünler",
+        options=[u["name"] for u in aktif_urunler]
+    )
+
+    manuel = st.text_input(
+        "Ek malzemeler (virgülle ayır)"
+    )
+
+    diyet = st.selectbox(
+        "Beslenme tercihi",
+        [
+            "Belirtilmedi", "Vejetaryen",
+            "Vegan", "Glutensiz", "Laktozsuz"
+        ]
+    )
+
+    if st.button("✨ Tarifleri Oluştur"):
+
+        malzemeler = list(secilenler)
+
+        malzemeler.extend([
+            x.strip() for x in manuel.split(",") if x.strip()
+        ])
+
+        malzemeler = list(dict.fromkeys(malzemeler))
+
+        if not malzemeler:
+            st.warning("En az bir malzeme seçmelisin.")
+
+        else:
+            sonuc = api_istek_yap(
+                "POST",
+                "/ai/generate-recipes",
+                json={
+                    "expiring_items": malzemeler,
+                    "diet_preference": (
+                        None if diyet == "Belirtilmedi" else diyet
+                    )
+                }
+            )
+
+            if sonuc:
+                tarifleri_goster(sonuc.json())
+
+
+# MARKET FİŞİ OKU
+
+elif sayfa == "Market Fişi Oku":
+
+    st.markdown(
+        '<div class="main-title">🧾 Market Fişi Oku</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="subtitle">Market fişindeki ürünleri analiz et '
+        've tek tıkla stoklarına ekle.</div>',
+        unsafe_allow_html=True
+    )
+
+    st.info(
+        "Fiş metnini gir. Yapay zekâ ürün adını, kategorisini, "
+        "miktarını, birimini, fiyatını ve tahmini raf ömrünü belirlesin."
+    )
+
+    fis_metni = st.text_area(
+        "Market fişi içeriği",
+        height=180,
+        placeholder=(
+            "DOMATES 45,00 TL\n"
+            "SÜT 32,50 TL\n"
+            "YUMURTA 85,00 TL"
+        )
+    )
+
+    if st.button("🔍 Fişi Analiz Et", use_container_width=True):
+
+        if not fis_metni.strip():
+            st.warning("Lütfen fiş içeriğini gir.")
+
+        else:
+            with st.spinner("Fiş analiz ediliyor..."):
+
+                sonuc = api_istek_yap(
+                    "POST",
+                    "/ai/parse-receipt",
+                    json={"receipt_text": fis_metni}
+                )
+
+            if sonuc:
+                fis_formunu_temizle()
+
+                st.session_state["fis_urunleri"] = sonuc.json()
+
+    # ANALİZ SONUÇLARI
+
+    fis_urunleri = st.session_state.get("fis_urunleri", [])
+
+    if fis_urunleri:
+
+        st.markdown("## 📦 Fişten Okunan Ürünler")
+
+        st.caption(
+            "Yapay zekânın fişten okuduğu ürün bilgileri otomatik "
+            "doldurulmuştur. Kaydetmeden önce kontrol edebilirsin."
+        )
+
+        duzenlenmis_urunler = []
+
+        for i, urun in enumerate(fis_urunleri):
+
+            with st.container(border=True):
+
+                st.markdown(
+                    f"### {i + 1}. {urun.get('product_name', 'Ürün')}"
+                )
+
+                c1, c2 = st.columns(2)
+
+                with c1:
+
+                    ad = st.text_input(
+                        "Ürün adı",
+                        value=urun.get("product_name", ""),
+                        key=f"fis_ad_{i}"
                     )
 
-                else:
-                    sonuc = api_istek_yap(
+                    kategori = st.text_input(
+                        "Kategori",
+                        value=urun.get("category", "Diğer"),
+                        key=f"fis_kat_{i}"
+                    )
+
+                    raf_omru = st.number_input(
+                        "Tahmini raf ömrü (gün)",
+                        min_value=1,
+                        max_value=365,
+                        value=max(
+                            1,
+                            int(urun.get("shelf_life_days", 3) or 3)
+                        ),
+                        key=f"fis_raf_{i}"
+                    )
+
+                with c2:
+
+                    # FİŞTEN OKUNAN MİKTAR
+                    varsayilan_miktar = guvenli_sayi(
+                        urun.get("quantity"),
+                        1.0
+                    )
+
+                    miktar = st.number_input(
+                        "Miktar",
+                        min_value=0.01,
+                        value=max(0.01, varsayilan_miktar),
+                        step=0.1,
+                        key=f"fis_miktar_{i}"
+                    )
+
+                    # FİŞTEN OKUNAN BİRİM
+                    varsayilan_birim = str(
+                        urun.get("unit") or "adet"
+                    ).strip()
+
+                    birim_secenekleri = [
+                        "adet",
+                        "kg",
+                        "gram",
+                        "litre",
+                        "ml",
+                        "paket",
+                        "demet",
+                        "kutu",
+                        "şişe",
+                        "düzine"
+                    ]
+
+                    if varsayilan_birim not in birim_secenekleri:
+                        birim_secenekleri.append(varsayilan_birim)
+
+                    birim = st.selectbox(
+                        "Birim",
+                        birim_secenekleri,
+                        index=birim_secenekleri.index(varsayilan_birim),
+                        key=f"fis_birim_{i}"
+                    )
+
+                    # FİŞTEN OKUNAN FİYAT
+                    varsayilan_fiyat = guvenli_sayi(
+                        urun.get("price_tl"),
+                        0.0
+                    )
+
+                    fiyat = st.number_input(
+                        "Birim fiyatı (TL)",
+                        min_value=0.0,
+                        value=max(0.0, varsayilan_fiyat),
+                        step=0.5,
+                        key=f"fis_fiyat_{i}"
+                    )
+
+                onay = st.checkbox(
+                    "Bu ürünü stoklarıma ekle",
+                    value=True,
+                    key=f"fis_onay_{i}"
+                )
+
+                if onay and ad.strip():
+
+                    duzenlenmis_urunler.append({
+                        "product_name": ad.strip(),
+                        "category": kategori.strip() or "Diğer",
+                        "shelf_life_days": int(raf_omru),
+                        "quantity": float(miktar),
+                        "unit": birim,
+                        "price_tl": float(fiyat)
+                    })
+
+        st.divider()
+
+        st.write(
+            f"**Kaydedilmeye hazır ürün sayısı: "
+            f"{len(duzenlenmis_urunler)}**"
+        )
+
+        if st.button(
+            "💾 Onaylanan Ürünleri Buzdolabıma Kaydet",
+            use_container_width=True
+        ):
+
+            if not duzenlenmis_urunler:
+                st.warning("Önce en az bir ürünü onaylamalısın.")
+
+            else:
+
+                with st.spinner("Ürünler stoklara kaydediliyor..."):
+
+                    kayit = api_istek_yap(
                         "POST",
-                        "/items/",
-                        params={
-                            "name": ad.strip(),
-                            "category": kategori,
-                            "quantity": miktar,
-                            "unit": birim.strip(),
-                            "price_tl": fiyat,
-                            "expiration_date": skt.isoformat()
-                        }
+                        "/ai/save-receipt-items",
+                        json={"items": duzenlenmis_urunler}
                     )
 
-                    if sonuc:
-                        st.session_state["bildirim"] = (
-                            f"{ad.strip()} başarıyla kaydedildi!"
-                        )
-                        st.rerun()
+                if kayit:
+
+                    cevap = kayit.json()
+
+                    st.success(
+                        f'{cevap.get("saved_count", 0)} ürün '
+                        "buzdolabına kaydedildi!"
+                    )
+
+                    st.session_state.pop("fis_urunleri", None)
+
+                    fis_formunu_temizle()
+
+                    st.session_state["bildirim"] = (
+                        "Market fişi ürünleri stoklara eklendi."
+                    )
+
+                    st.rerun()
+
+        if st.button("🗑️ Analizi Temizle"):
+
+            st.session_state.pop("fis_urunleri", None)
+
+            fis_formunu_temizle()
+
+            st.rerun()
