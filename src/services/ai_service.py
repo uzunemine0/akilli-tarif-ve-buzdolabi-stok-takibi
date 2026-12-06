@@ -15,14 +15,14 @@ class ReceiptItem(BaseModel):
     product_name: str = Field(..., min_length=1, max_length=80)
     category: str = Field(..., min_length=1, max_length=40)
     shelf_life_days: int = Field(..., ge=1, le=365)
-    quantity: float = Field(..., ge=0)
-    unit: str = Field(..., min_length=1, max_length=20)
-    price_tl: float = Field(..., ge=0)
+    quantity: float = Field(default=1.0, ge=0)
+    unit: str = Field(default="adet", min_length=1, max_length=20)
+    price_tl: float = Field(default=0.0, ge=0)
 
     @field_validator("product_name", "category", "unit", mode="before")
     @classmethod
-    def _strip_text(cls, v: Any) -> Any:
-        return v.strip() if isinstance(v, str) else v
+    def strip_text(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
 
 
 class RecipeSuggestion(BaseModel):
@@ -46,7 +46,7 @@ class RecipeList(BaseModel):
 
 
 class PromptInjectionError(ValueError):
-    """Potansiyel Prompt Injection veya zararlı girdi tespit edildiğinde fırlatılır."""
+    """Potansiyel Prompt Injection girişimlerinde kullanılır."""
 
 
 class AIServiceError(RuntimeError):
@@ -87,7 +87,7 @@ def sanitize_user_text(
     field_name: str = "input",
     max_length: int = 1000,
 ) -> str:
-    """Kullanıcı girdisini temizler ve Prompt Injection kalıplarını denetler."""
+    """Kullanıcı girdisini temizler ve güvenlik kontrollerinden geçirir."""
 
     if not isinstance(text, str):
         raise PromptInjectionError(
@@ -149,6 +149,7 @@ class AIService:
         api_key: str | None = None,
         model: str = "gemini-3.5-flash-lite",
     ) -> None:
+
         resolved_key = (
             api_key
             or os.getenv("LLM_API_KEY")
@@ -262,7 +263,7 @@ class AIService:
         urgent_ingredients: list[str],
         dietary_preference: str | None = None,
     ) -> list[RecipeSuggestion]:
-        """Acil malzemelere göre birbirinden farklı en fazla 4 tarif üretir."""
+        """Acil malzemelere göre en fazla 4 farklı tarif üretir."""
 
         safe_ingredients = sanitize_ingredient_list(
             urgent_ingredients
