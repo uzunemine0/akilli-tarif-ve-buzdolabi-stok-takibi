@@ -1,9 +1,8 @@
 
 from typing import Any, List, Optional
-
 from datetime import date, timedelta
 
-from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -56,7 +55,6 @@ class ReceiptSaveRequest(BaseModel):
 def parse_receipt_endpoint(
     payload: ReceiptRequest,
 ) -> List[dict[str, Any]]:
-
     try:
         service = get_ai_service()
 
@@ -105,7 +103,6 @@ def save_receipt_items(
 
     try:
         for item in payload.items:
-
             new_item = FridgeItem(
                 name=item.product_name,
                 category=item.category,
@@ -148,7 +145,6 @@ def save_receipt_items(
 def generate_recipes_endpoint(
     payload: RecipeRequest,
 ) -> List[dict[str, Any]]:
-
     try:
         service = get_ai_service()
 

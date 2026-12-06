@@ -9,7 +9,6 @@ from google.genai import types
 from pydantic import BaseModel, Field, field_validator
 
 
-
 class ReceiptItem(BaseModel):
     """Market fişi satırından ayrıştırılan temiz ürün bilgisi."""
 
@@ -24,7 +23,6 @@ class ReceiptItem(BaseModel):
     @classmethod
     def _strip_text(cls, v: Any) -> Any:
         return v.strip() if isinstance(v, str) else v
-
 
 
 class RecipeSuggestion(BaseModel):
@@ -151,7 +149,6 @@ class AIService:
         api_key: str | None = None,
         model: str = "gemini-3.5-flash-lite",
     ) -> None:
-
         resolved_key = (
             api_key
             or os.getenv("LLM_API_KEY")
@@ -210,13 +207,13 @@ class AIService:
             system_instruction=system_instruction,
             response_schema=ReceiptItem,
         )
+
         result = ReceiptItem.model_validate(raw_data)
 
         if result.quantity <= 0:
             raise ValueError("Ürün miktarı sıfırdan büyük olmalıdır.")
 
         return result
-        return ReceiptItem.model_validate(raw_data)
 
     def generate_urgent_recipe(
         self,
