@@ -1,3 +1,5 @@
+import dotenv
+dotenv.load_dotenv()
 from fastapi import FastAPI
 from src.api.ai_routes import router as ai_router
 from src.api.item_routes import router as item_router
