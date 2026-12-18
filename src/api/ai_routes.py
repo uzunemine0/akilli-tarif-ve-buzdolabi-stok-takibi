@@ -1,19 +1,20 @@
-
-from typing import Any, List, Optional
 from datetime import date, timedelta
+import logging
+from typing import Any, List, Optional
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from src.domain.models import FridgeItem
+from src.infrastructure.database import get_db
 from src.services.ai_service import (
     AIService,
     AIServiceError,
     PromptInjectionError,
 )
 
-from src.infrastructure.database import get_db
-from src.domain.models import FridgeItem
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ai", tags=["AI"])
 
@@ -49,6 +50,95 @@ class ReceiptSaveItem(BaseModel):
 
 class ReceiptSaveRequest(BaseModel):
     items: List[ReceiptSaveItem] = Field(..., min_length=1)
+
+
+def _normalize_recipe_dict(
+    recipe: dict[str, Any],
+    fallback_items: List[str],
+    diet_preference: Optional[str],
+) -> dict[str, Any]:
+    normalized = dict(recipe)
+
+    raw_ingredients = (
+        normalized.get("ingredients_used")
+        or normalized.get("used_ingredients")
+        or normalized.get("ingredients")
+        or fallback_items
+    )
+    if isinstance(raw_ingredients, str):
+        ingredients = [x.strip() for x in raw_ingredients.split(",") if x.strip()]
+    elif isinstance(raw_ingredients, list):
+        ingredients = [str(x).strip() for x in raw_ingredients if str(x).strip()]
+    else:
+        ingredients = list(fallback_items)
+
+    if not ingredients:
+        ingredients = ["malzeme"]
+
+    normalized["ingredients_used"] = ingredients
+    normalized["used_ingredients"] = ingredients
+    normalized["ingredients"] = ingredients
+
+    if not normalized.get("prep_time_minutes"):
+        normalized["prep_time_minutes"] = 20
+
+    if diet_preference and "dietary_note" not in normalized:
+        normalized["dietary_note"] = f"{diet_preference} tercihe uygun hazırlandı."
+
+    steps = normalized.get("steps") or normalized.get("instructions")
+    if isinstance(steps, str):
+        steps = [s.strip() for s in steps.splitlines() if s.strip()]
+    if not steps:
+        joined = ", ".join(ingredients)
+        steps = [
+            f"{joined} malzemelerini hazırlayın.",
+            "Uygun ısıda pişirip servis edin.",
+        ]
+    normalized["steps"] = steps
+
+    return normalized
+
+
+def _build_fallback_recipes(
+    expiring_items: List[str],
+    diet_preference: Optional[str],
+) -> List[dict[str, Any]]:
+    items = [item.strip() for item in expiring_items if item.strip()] or ["malzeme"]
+    diet_label = f"{diet_preference} " if diet_preference else ""
+    joined = ", ".join(items)
+
+    raw_recipes = [
+        {
+            "title": f"{diet_label}Pratik Tava Tarifi".strip(),
+            "prep_time_minutes": 20,
+            "dietary_note": "Gemini servisi geçici olarak yoğun olduğu için yedek tarif üretildi.",
+            "ingredients_used": items,
+            "used_ingredients": items,
+            "ingredients": items,
+            "steps": [
+                f"{joined} malzemelerini yıkayıp hazırlayın.",
+                "Az yağ ile tavada orta ateşte 10-12 dakika pişirin.",
+                "Baharat ekleyip sıcak servis edin.",
+            ],
+        },
+        {
+            "title": f"{diet_label}Fırın / Omlet Alternatifi".strip(),
+            "prep_time_minutes": 25,
+            "dietary_note": "Çevrimdışı/yedek öneri olarak oluşturuldu.",
+            "ingredients_used": items,
+            "used_ingredients": items,
+            "ingredients": items,
+            "steps": [
+                "Malzemeleri bir kapta karıştırın.",
+                "180 derece fırında veya kapaklı tavada kıvam alana kadar pişirin.",
+            ],
+        },
+    ]
+
+    return [
+        _normalize_recipe_dict(recipe, items, diet_preference)
+        for recipe in raw_recipes
+    ]
 
 
 @router.post("/parse-receipt")
@@ -160,17 +250,23 @@ def generate_recipes_endpoint(
                 else item
                 for item in result
             ]
-
         elif hasattr(result, "model_dump"):
             recipes = [result.model_dump()]
-
         elif isinstance(result, dict):
             recipes = [result]
-
         else:
             raise ValueError("Tarif servisi geçersiz yanıt döndürdü.")
 
-        return recipes[:4]
+        normalized_recipes = [
+            _normalize_recipe_dict(
+                recipe if isinstance(recipe, dict) else {},
+                payload.expiring_items,
+                payload.diet_preference,
+            )
+            for recipe in recipes
+        ]
+
+        return normalized_recipes[:4]
 
     except (PromptInjectionError, ValueError) as exc:
         raise HTTPException(
@@ -179,7 +275,8 @@ def generate_recipes_endpoint(
         ) from exc
 
     except AIServiceError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=str(exc),
-        ) from exc
+        logger.warning("Gemini fallback devreye girdi: %s", exc)
+        return _build_fallback_recipes(
+            payload.expiring_items,
+            payload.diet_preference,
+        )[:4]
