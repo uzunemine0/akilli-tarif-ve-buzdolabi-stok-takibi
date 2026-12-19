@@ -423,7 +423,6 @@ if sayfa == "Ana Sayfa":
 
 
 # ÜRÜN EKLE
-
 elif sayfa == "Ürün Ekle":
 
     st.markdown(
@@ -443,24 +442,43 @@ elif sayfa == "Ürün Ekle":
             ]
         )
 
-        c1, c2 = st.columns(2)
+       
+        r1_sol, r1_sag = st.columns(2)
 
-        with c1:
-            miktar = st.number_input(
-                "Miktar",
-                min_value=0.01,
-                value=1.0
-            )
+        with r1_sol:
+            m_col, o_col = st.columns([1.8, 1.2], gap="small")
 
+            with m_col:
+                miktar = st.number_input(
+                    "Miktar",
+                    min_value=0.01,
+                    value=1.0
+                )
+
+            with o_col:
+                olcu = st.selectbox(
+                    "Ölçü",
+                    [
+                        "—","kg", "g", "mg",
+                        "L","mL","cL"
+                    ],
+                    index=0
+                )
+
+        with r1_sag:
+            birim = st.text_input("Birim", value="adet")
+
+        # 2. Satır: Birim Fiyatı (TL) | Son Kullanma Tarihi
+        r2_sol, r2_sag = st.columns(2)
+
+        with r2_sol:
             fiyat = st.number_input(
                 "Birim Fiyatı (TL)",
                 min_value=0.0,
                 value=0.0
             )
 
-        with c2:
-            birim = st.text_input("Birim", value="adet")
-
+        with r2_sag:
             skt_metni = st.text_input(
                 "Son Kullanma Tarihi",
                 value=date.today().strftime("%d.%m.%Y")
@@ -474,7 +492,23 @@ elif sayfa == "Ürün Ekle":
         if kaydet:
             skt = tarih_donustur(skt_metni)
 
-            if not ad.strip() or not birim.strip():
+            secilen_olcu = "" if olcu == "—" else olcu.strip()
+            yazilan_birim = birim.strip()
+
+            if secilen_olcu and (
+                not yazilan_birim or yazilan_birim.lower() == "adet"
+            ):
+                kaydedilecek_birim = secilen_olcu
+            elif secilen_olcu and yazilan_birim:
+                kaydedilecek_birim = (
+                    secilen_olcu
+                    if secilen_olcu.lower() == yazilan_birim.lower()
+                    else f"{secilen_olcu} ({yazilan_birim})"
+                )
+            else:
+                kaydedilecek_birim = yazilan_birim
+
+            if not ad.strip() or not kaydedilecek_birim:
                 st.warning("Ürün adı ve birim zorunludur.")
 
             elif skt is None:
@@ -488,7 +522,7 @@ elif sayfa == "Ürün Ekle":
                         "name": ad.strip(),
                         "category": kategori,
                         "quantity": miktar,
-                        "unit": birim.strip(),
+                        "unit": kaydedilecek_birim,
                         "price_tl": fiyat,
                         "expiration_date": skt.isoformat()
                     }
@@ -497,7 +531,6 @@ elif sayfa == "Ürün Ekle":
                 if sonuc:
                     st.session_state["bildirim"] = "Ürün kaydedildi."
                     st.rerun()
-
 
 # YAPAY ZEKÂ İLE TARİF
 
