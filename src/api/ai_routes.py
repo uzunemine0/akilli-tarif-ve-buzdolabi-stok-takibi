@@ -13,6 +13,7 @@ from src.services.ai_service import (
     AIServiceError,
     PromptInjectionError,
 )
+from src.services.scoring_service import rank_recipes
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +98,68 @@ def _normalize_recipe_dict(
     normalized["steps"] = steps
 
     return normalized
+
+
+def _score_and_rank_recipes(
+    recipes: List[dict[str, Any]],
+    expiring_items: List[str],
+    diet_preference: Optional[str],
+) -> List[dict[str, Any]]:
+    target_items = [item.strip().lower() for item in expiring_items if item.strip()]
+    enriched = []
+
+    for recipe in recipes:
+        ingredients = [str(x).strip().lower() for x in recipe.get("ingredients_used", [])]
+
+        # I: İsraf Kurtarma (%40)
+        if target_items:
+            matched_expiring = sum(
+                1 for exp in target_items
+                if any(exp in ing or ing in exp for ing in ingredients)
+            )
+            i_score = min(1.0, matched_expiring / len(target_items))
+        else:
+            i_score = 0.0
+
+        # M: Evdeki Malzeme Uyumu (%25)
+        if ingredients and target_items:
+            matched_recipe = sum(
+                1 for ing in ingredients
+                if any(exp in ing or ing in exp for exp in target_items)
+            )
+            m_score = min(1.0, matched_recipe / len(ingredients))
+        else:
+            m_score = 0.5
+
+        # T: Diyet Tercihi (%20)
+        if not diet_preference:
+            t_score = 1.0
+        else:
+            note = str(recipe.get("dietary_note", "")).lower()
+            t_score = 1.0 if diet_preference.lower() in note else 0.7
+
+        # H: Hazırlama Süresi (%15)
+        prep = int(recipe.get("prep_time_minutes") or 20)
+        if prep <= 15:
+            h_score = 1.0
+        elif prep <= 30:
+            h_score = 0.8
+        elif prep <= 45:
+            h_score = 0.6
+        elif prep <= 60:
+            h_score = 0.4
+        else:
+            h_score = 0.2
+
+        enriched.append({
+            **recipe,
+            "I": round(i_score, 4),
+            "M": round(m_score, 4),
+            "T": round(t_score, 4),
+            "H": round(h_score, 4),
+        })
+
+    return rank_recipes(enriched)
 
 
 def _build_fallback_recipes(
@@ -266,7 +329,12 @@ def generate_recipes_endpoint(
             for recipe in recipes
         ]
 
-        return normalized_recipes[:4]
+        ranked_recipes = _score_and_rank_recipes(
+            normalized_recipes,
+            payload.expiring_items,
+            payload.diet_preference,
+        )
+        return ranked_recipes[:4]
 
     except (PromptInjectionError, ValueError) as exc:
         raise HTTPException(
@@ -276,7 +344,12 @@ def generate_recipes_endpoint(
 
     except AIServiceError as exc:
         logger.warning("Gemini fallback devreye girdi: %s", exc)
-        return _build_fallback_recipes(
+        fallback_recipes = _build_fallback_recipes(
+            payload.expiring_items,
+            payload.diet_preference,
+        )
+        return _score_and_rank_recipes(
+            fallback_recipes,
             payload.expiring_items,
             payload.diet_preference,
         )[:4]
