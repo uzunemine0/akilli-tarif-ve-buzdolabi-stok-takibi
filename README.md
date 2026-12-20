@@ -171,3 +171,55 @@ Bu proje geliştirilirken doğrudan tek parça kod üretimi yerine **mimari odak
 | **2. Rol — İsraf Skoru & Algoritma** | **Canan Pelin Yıldırım** | SKT aciliyet puanlaması ve ağırlıklı İsraf Riski Skoru (**S**) hesaplama mantığı | `src/services/` |
 | **3. Rol — Yapay Zeka & Güvenlik** | **Şevval Arslan** | Gemini tabanlı market fişi ayrıştırma, acil tarif üretimi ve Prompt Injection koruması | `src/services/ai_service.py`, `tests/test_ai_guardrails.py` |
 | **4. Rol — REST API & Arayüz** | **Ceren Nihal Vural** | FastAPI uç noktaları, hata yönetimi, Streamlit stok ve TL tasarruf paneli | `src/api/`, `ui/` |
+
+
+## ⭐ S-Score (Akıllı Tarif Puanlama) Entegrasyonu ve Arayüz Güncellemesi
+
+Bu güncelleme ile yapay zekâ tarafından üretilen tarifler, buzdolabındaki son kullanma tarihi yaklaşan ürünleri kurtarmaya ve kullanıcı tercihlerine göre ağırlıklı bir puanlama algoritması (**S-Score**) ile sıralanarak Streamlit arayüzünde görünür hâle getirilmiştir.
+
+### 1. Yapılan Değişiklikler
+
+* **Backend (`src/api/ai_routes.py`) — Dal: `feature/s-score-integration` (`553da1f`):**
+  * `scoring_service.py` içinde tanımlı S-Score hesaplama mantığı `POST /ai/generate-recipes` endpoint'ine entegre edildi.
+  * Üretilen tarifler aşağıdaki ağırlıklara göre puanlanıp büyükten küçüğe sıralanacak şekilde düzenlendi:
+    * **I (İsraf Kurtarma):** `%40`
+    * **M (Malzeme Uyumu):** `%25`
+    * **T (Diyet Tercihi):** `%20`
+    * **H (Hazırlama Süresi):** `%15`
+  * API yanıtına her tarif için `s_score` ve alt bileşen puanları (`I`, `M`, `T`, `H`) eklendi.
+
+* **Arayüz (`ui/app.py`) — Dal: `feature/ui-s-score` (`2fcd618`):**
+  * Ekip arkadaşımızın `dev` dalındaki *"Ürün Ekle"* sayfa düzeni güncellemesi (`5b3a51a`) korunarak yalnızca `tarifleri_goster()` fonksiyonu ve ilgili CSS stili (`.s-score-badge`) güncellendi.
+  * Her tarif kartının sağ üst köşesine **S-Score rozeti** (skor ve yüzde formatında, örn. `⭐ S-Score: 0.90 (%90)`) eklendi.
+  * Kartların altına açılır/kapanır **`📊 Puan Detayları (I, M, T, H)`** bileşeni eklendi.
+  * API yanıtında skor alanları bulunmayan durumlarda arayüzün hata vermemesi için güvenli kontrol (`s_score is not None` ve `guvenli_sayi`) sağlandı.
+
+### 2. Hata Ayıklama ve Test Süreci
+
+1. **Arayüzde S-Score Rozetinin Görünmemesi:**
+   * Streamlit arayüzü güncellendikten sonra yapılan ilk testte tarifler gelmesine rağmen S-Score rozeti görüntülenmedi.
+   * **Kök Neden:** Backend S-score entegrasyonunu içeren `feature/s-score-integration` dalı henüz `dev` dalına birleştirilmediği için `feature/ui-s-score` dalı eski `src/api/ai_routes.py` sürümü üzerinden çalışıyordu (`Select-String` ile `rank_recipes` çağrısının eksik olduğu doğrulandı).
+   * **Çözüm:** `git merge feature/s-score-integration` komutu ile backend değişiklikleri çakışmasız şekilde `feature/ui-s-score` dalına dahil edildi (`cd04371`).
+
+2. **Uçtan Uca Doğrulama (Uvicorn + Streamlit):**
+   * Servisler `docker compose up -d`, `uvicorn src.api.main:app --reload` ve `streamlit run ui/app.py` ile çalıştırılarak `http://127.0.0.1:8000/docs` (Swagger) ve `http://localhost:8501` (Streamlit) üzerinden test edildi.
+   * **Örnek Test Çıktısı:**
+     * *1. Unsuz ve Sütlü Elmalı Tatlı Krep* — **S-Score: `0.90 (%90)`** (`20 dakika`, Glutensiz)
+     * *2. Badem Unlu Fırınlanmış Elma Dilimleri* — **S-Score: `0.84 (%84)`** (`25 dakika`, Glutensiz)
+   * Kart sıralamasının yüksek puandan düşüğe doğru çalıştığı ve puan detaylarının açılır alanda düzgün görüntülendiği doğrulandı.
+
+3. **Git Birleştirme ve Doğrulama:**
+   * Değişiklikler **Pull Request #11** (`75a755c`) ile `Create a merge commit` yöntemi kullanılarak `dev` dalına birleştirildi.
+   * `git branch -r --merged origin/dev` ve `git pull origin dev` ile hem `feature/s-score-integration` hem `feature/ui-s-score` dallarının uzak ve yerel `dev` dalında güncel olduğu doğrulandı (`src/api/ai_routes.py` ve `ui/app.py` — toplam 123 ekleme, 8 silme).
+
+### 3. Çalıştırma Komutları
+
+```powershell
+# 1. Veritabanını başlat
+docker compose up -d
+
+# 2. Backend API (1. Terminal)
+uvicorn src.api.main:app --reload
+
+# 3. Streamlit Arayüzü (2. Terminal)
+streamlit run ui/app.py
