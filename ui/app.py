@@ -1,4 +1,3 @@
-
 import streamlit as st
 import requests
 from datetime import date, datetime
@@ -69,6 +68,17 @@ html, body, [class*="css"] {
     font-weight: 800;
     margin-top: 25px;
     margin-bottom: 15px;
+}
+
+.s-score-badge {
+    display: inline-block;
+    background-color: #203A31;
+    color: #FFFFFF;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 700;
+    margin-top: 6px;
 }
 
 [data-testid="stVerticalBlockBorderWrapper"] {
@@ -207,7 +217,23 @@ def tarifleri_goster(tarifler):
 
     for i, tarif in enumerate(tarifler, start=1):
         with st.container(border=True):
-            st.markdown(f"### {i}. {tarif.get('title', 'Tarif')}")
+            s_score = tarif.get("s_score")
+            baslik_col, skor_col = st.columns([4, 1.4])
+
+            with baslik_col:
+                st.markdown(f"### {i}. {tarif.get('title', 'Tarif')}")
+
+            with skor_col:
+                if s_score is not None:
+                    skor_deger = guvenli_sayi(s_score, 0.0)
+                    skor_yuzde = round(skor_deger * 100)
+                    st.markdown(
+                        f'<div style="text-align:right;">'
+                        f'<span class="s-score-badge">'
+                        f'⭐ S-Score: {skor_deger:.2f} (%{skor_yuzde})'
+                        f'</span></div>',
+                        unsafe_allow_html=True
+                    )
 
             c1, c2 = st.columns(2)
 
@@ -221,6 +247,22 @@ def tarifleri_goster(tarifler):
                     f"🥗 {tarif.get('dietary_note', '-')}"
                 )
 
+            if any(k in tarif for k in ("I", "M", "T", "H")):
+                with st.expander("📊 Puan Detayları (I, M, T, H)"):
+                    p1, p2, p3, p4 = st.columns(4)
+                    with p1:
+                        i_val = guvenli_sayi(tarif.get("I"), 0.0)
+                        st.metric("İsraf Kurtarma (%40)", f"%{round(i_val * 100)}")
+                    with p2:
+                        m_val = guvenli_sayi(tarif.get("M"), 0.0)
+                        st.metric("Malzeme Uyumu (%25)", f"%{round(m_val * 100)}")
+                    with p3:
+                        t_val = guvenli_sayi(tarif.get("T"), 0.0)
+                        st.metric("Diyet Tercihi (%20)", f"%{round(t_val * 100)}")
+                    with p4:
+                        h_val = guvenli_sayi(tarif.get("H"), 0.0)
+                        st.metric("Hazırlama Süresi (%15)", f"%{round(h_val * 100)}")
+
             st.markdown("**Kullanılan Malzemeler**")
 
             for malzeme in tarif.get("used_ingredients", []):
@@ -228,8 +270,8 @@ def tarifleri_goster(tarifler):
 
             st.markdown("**Hazırlanışı**")
 
-            for i, adim in enumerate(tarif.get("steps", []), 1):
-                st.write(f"{i}. {adim}")
+            for adim_no, adim in enumerate(tarif.get("steps", []), 1):
+                st.write(f"{adim_no}. {adim}")
 
 
 # YAN MENÜ
