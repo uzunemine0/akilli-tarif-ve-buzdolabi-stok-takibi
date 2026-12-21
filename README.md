@@ -235,5 +235,18 @@ Uygulama temel olarak şu hedefleri gerçekleştirir:
 * **Stok ve SKT Takibi:** Buzdolabındaki ürünlerin miktarlarını ve son kullanma tarihlerini kayıt altında tutarak tüketim tarihi yaklaşan gıdaları önceliklendirmek.
 * **Akıllı Tarif Önerisi:** Elde bulunan malzemelerle (özellikle son kullanma tarihi yaklaşan ürünlerle) yapılabilecek en uygun yemek tariflerini kullanıcıya önermek.
 * **Tasarruf Analizi:** Çöpe gitmekten kurtarılan ürünler sayesinde sağlanan ekonomik kazancı TL bazında hesaplayıp kullanıcıya göstermek.
-  
+
+  ## Canlı Demo
+
+Uygulamayı doğrudan tarayıcı üzerinden test edebilirsiniz:
+- **Arayüz (Streamlit):** https://akilli-buzdolabi.streamlit.app
+
+### Önemli Kullanım Notları
+- **Ortak Demo Ortamı:** Uygulamanın mevcut sürümünde kullanıcı girişi / yetkilendirme (authentication) sistemi bulunmamaktadır. Bu nedenle canlı demo, tüm kullanıcıların aynı buzdolabı stoğunu görüntüleyip düzenleyebildiği **tek bir ortak veri alanı** olarak çalışmaktadır.
+- **Test Verileri:** Demo sırasında kişisel veya hassas bilgi girilmemesi rica olunur. Sunum ve test amaçlı eklenen örnek malzemeler tüm ziyaretçiler tarafından görülebilir.
+- **İlk Açılış Süresi:** Backend (Render) ve arayüz (Streamlit Community Cloud) ücretsiz planda barındırıldığı için uygulama bir süre kullanılmadığında uyku moduna geçer. İlk girişte sunucunun uyanması **30–60 saniye** kadar sürebilir.
+
+### Gelecek Geliştirme Planı (Roadmap)
+- [ ] **Kullanıcı Giriş ve Yetkilendirme Sistemi:** FastAPI + JWT ve şifre hash'leme (`bcrypt`) ile kayıt/giriş yapısı eklenerek her kullanıcının yalnızca kendi buzdolabı stoğunu ve tarif geçmişini yönetmesi sağlanacaktır.
+- [ ] **Kalıcı Veritabanı Mimarisi:** Kullanıcı bazlı veri ayrımı için `user_id` ilişkisi içeren PostgreSQL veritabanı yapısına geçiş yapılacaktır.
 
