@@ -239,7 +239,7 @@ Uygulama temel olarak şu hedefleri gerçekleştirir:
   ## Canlı Demo
 
 Uygulamayı doğrudan tarayıcı üzerinden test edebilirsiniz:
--**Arayüz** (Streamlit): **(https://akilli-buzdolabi.streamlit.app/) 
+-**Arayüz (Streamlit): ** (https://akilli-buzdolabi.streamlit.app/)  
 
 ### Önemli Kullanım Notları
 - **Ortak Demo Ortamı:** Uygulamanın mevcut sürümünde kullanıcı girişi / yetkilendirme (authentication) sistemi bulunmamaktadır. Bu nedenle canlı demo, tüm kullanıcıların aynı buzdolabı stoğunu görüntüleyip düzenleyebildiği **tek bir ortak veri alanı** olarak çalışmaktadır.
