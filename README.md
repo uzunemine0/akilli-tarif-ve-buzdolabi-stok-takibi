@@ -239,7 +239,8 @@ Uygulama temel olarak şu hedefleri gerçekleştirir:
   ## Canlı Demo
 
 Uygulamayı doğrudan tarayıcı üzerinden test edebilirsiniz:
--[[https://img.shields.io/badge/Canl%C4%B1%20Demo-Streamlit%20Uygulamas%C4%B1n%C4%B1%20A%C3%A7-FF4B4B?style=for-the-badge]](https://akilli-buzdolabi.streamlit.app/) 
+-**Arayüz** (Streamlit): **(https://akilli-buzdolabi.streamlit.app/) 
+
 ### Önemli Kullanım Notları
 - **Ortak Demo Ortamı:** Uygulamanın mevcut sürümünde kullanıcı girişi / yetkilendirme (authentication) sistemi bulunmamaktadır. Bu nedenle canlı demo, tüm kullanıcıların aynı buzdolabı stoğunu görüntüleyip düzenleyebildiği **tek bir ortak veri alanı** olarak çalışmaktadır.
 - **Test Verileri:** Demo sırasında kişisel veya hassas bilgi girilmemesi rica olunur. Sunum ve test amaçlı eklenen örnek malzemeler tüm ziyaretçiler tarafından görülebilir.
